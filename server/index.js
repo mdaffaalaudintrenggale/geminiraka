@@ -13,6 +13,7 @@ import {
   saveDB,
   initDB,
   closeDB,
+  pingDB,
   usingPostgres,
   slugify,
 } from './db.js';
@@ -310,6 +311,19 @@ app.get('/api/health', (req, res) => {
     updatedAt: db.meta.updatedAt,
     service: 'daffa-profile-system',
     database: usingPostgres ? 'postgres' : 'json',
+  });
+});
+
+app.get('/api/cron/keepalive', async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (secret && req.headers.authorization !== `Bearer ${secret}`) {
+    return res.status(401).json({ error: 'Unauthorized.' });
+  }
+  const ping = await pingDB();
+  return res.json({
+    ...ping,
+    checkedAt: new Date().toISOString(),
+    note: 'Query ringan untuk menjaga Supabase tetap aktif.',
   });
 });
 

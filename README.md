@@ -103,6 +103,28 @@ Jika `DATABASE_URL` kosong, fungsi Vercel tidak dapat menulis file JSON karena f
 
 **Batasan Vercel:** folder `uploads/` bersifat sementara (`/tmp`) dan hilang saat function di-restart. Untuk produksi, pindahkan gambar ke Supabase Storage atau layanan object storage lain. Sinkron GitHub tetap berjalan setiap kali menyimpan konten.
 
+## Menjaga Supabase Free Plan tetap aktif
+
+Supabase menjeda project **Free Plan** yang tidak menerima cukup aktivitas database selama sekitar **7 hari**. Project yang dijeda tidak hilang: buka **Dashboard → pilih organisasi → project → Resume project** (tersedia sampai 1 tahun). URL, kunci, dan data tetap sama, jadi aplikasi langsung pulih tanpa mengubah konfigurasi.
+
+Repo ini sudah menyertakan pencegahnya:
+
+- Endpoint `GET /api/cron/keepalive` menjalankan query ringan `select 1` ke database — bukan sekadar membaca cache di memori.
+- `vercel.json` mendaftarkan **Vercel Cron** harian (`0 2 * * *` UTC) ke endpoint tersebut. Cron hanya berjalan di deployment produksi, dan pada Hobby dijalankan sekali sehari di dalam jam tersebut.
+
+Langkah tambahan:
+
+1. Di Vercel, buka **Settings → Environment Variables**, tambahkan `CRON_SECRET` berisi string acak panjang, lalu **Redeploy**. Vercel akan mengirim header `Authorization: Bearer <CRON_SECRET>` pada setiap cron; tanpa nilai ini endpoint tetap terbuka (hanya menjalankan `select 1`).
+2. Uji manual: `https://domain-anda/api/cron/keepalive` harus mengembalikan `{"ok":true,"database":"postgres",...}`.
+3. Untuk keamanan ekstra, pasang monitor gratis (UptimeRobot, cron-job.org) yang memanggil URL tersebut setiap 5–10 menit. Selain menambah aktivitas, Anda mendapat notifikasi email bila project dijeda atau situs mati.
+
+Catatan:
+
+- Satu query per hari biasanya sudah cukup, tetapi beberapa request per hari lebih aman. Karena itu monitor eksternal lebih disarankan daripada hanya mengandalkan cron harian.
+- `CRON_SECRET` yang berubah berlaku setelah deployment berikutnya.
+- Jika project sudah dijeda, cron ikut gagal. Resume dulu dari dashboard; tidak ada API publik untuk membangunkan project yang dijeda.
+- Jika situs tidak boleh pernah dijeda, Supabase **Pro** ($25/bulan) menjamin project tidak dijeda karena inactivity.
+
 ## Akun superadmin
 
 Kredensial awal:
@@ -209,6 +231,7 @@ Tabel yang dibuat: `app_meta`, `admin_account`, `site_settings`, `works`, `apps`
 | `GITHUB_BRANCH` | `main` | Branch tujuan |
 | `GITHUB_CONTENT_PATH` | `content/site-snapshot.json` | Lokasi snapshot konten di repo |
 | `GITHUB_SYNC_DELAY` | `1200` | Jeda (ms) sebelum commit setelah perubahan |
+| `CRON_SECRET` | kosong | Token pengaman endpoint `/api/cron/keepalive`; isi di Vercel agar cron terautentikasi |
 
 Membuat nilai acak:
 

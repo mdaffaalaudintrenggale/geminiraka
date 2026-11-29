@@ -504,6 +504,15 @@ export async function closeDB() {
   }
 }
 
+export async function pingDB() {
+  if (!usingPostgres) {
+    return { ok: true, database: 'json', latencyMs: 0 };
+  }
+  const started = Date.now();
+  await getPool().query('select 1');
+  return { ok: true, database: 'postgres', latencyMs: Date.now() - started };
+}
+
 export function touch(data) {
   data.createdAt = iso();
   data.updatedAt = iso();
